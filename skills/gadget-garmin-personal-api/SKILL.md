@@ -68,12 +68,15 @@ not apply, because this skill reaches Garmin's cloud API.
      curl -sS --proto '=https' --max-time 30 -X POST -H 'Accept: */*' -H @- \
        -o bearer-token.new -w '%{http_code}' \
        https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token)
-   if [ "$status" = 200 ]; then mv bearer-token.new bearer-token && echo "token stored"
-   else rm -f bearer-token.new; echo "token exchange failed: HTTP $status"; fi
+   rc=$?
+   if [ "$rc" = 0 ] && [ "$status" = 200 ] && [ -s bearer-token.new ]; then
+     mv bearer-token.new bearer-token && echo "token stored"
+   else rm -f bearer-token.new; echo "token exchange failed: HTTP $status, curl exit $rc"; fi
    ```
 
-   A `200` returns the token as a plain-text JWT (not JSON), stored as-is and mode 0600. Reuse it
-   until a data request returns `401`.
+   A `200` returns the token as a plain-text JWT (not JSON), stored as-is and mode 0600. Keep it
+   only when curl itself succeeded too: a transfer cut off after the `200` leaves a partial token.
+   Reuse it until a data request returns `401`.
 
 2. **Read data** with the token, using a path from the tables below:
 
@@ -164,10 +167,11 @@ if [ -e "$f" ]; then echo "already exists: $f"; else
   status=$(printf 'Authorization: Bearer %s\n' "$(cat ~/.config/garmin/bearer-token)" |
     curl -sS --proto '=https' --max-time 120 -H @- \
       -H 'Accept: application/zip, application/x-zip-compressed, application/octet-stream' \
-      -o "$f" -w '%{http_code}' \
+      -o "$f.part" -w '%{http_code}' \
       'https://personal.connectapi.garmin.com/download-service/files/activity/<activity_id>')
-  if [ "$status" = 200 ] && [ -s "$f" ]; then echo "saved $f"
-  else rm -f "$f"; echo "download failed: HTTP $status"; fi
+  rc=$?
+  if [ "$rc" = 0 ] && [ "$status" = 200 ] && [ -s "$f.part" ]; then mv "$f.part" "$f" && echo "saved $f"
+  else rm -f "$f.part"; echo "download failed: HTTP $status, curl exit $rc"; fi
 fi
 ```
 
@@ -178,8 +182,8 @@ Tell the user where the file is, and delete it once they no longer need it on th
 - Report only values actually present in the API response, together with the calendar date or
   activity timestamp they cover.
 - Treat `null`, empty responses and missing fields as unavailable; never report them as `0`.
-- For an activity file, report it saved only when the download returned `200` and the file is
-  non-empty.
+- For an activity file, report it saved only when curl exited `0`, the download returned `200`
+  and the file is non-empty. A cut-off transfer is removed, so asking again retries it.
 
 ## Limits
 
