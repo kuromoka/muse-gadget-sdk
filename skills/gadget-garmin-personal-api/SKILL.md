@@ -32,9 +32,14 @@ Read and follow the Home Link networking and safety rules in `~/docs/devices/hom
 - Base URL: `https://personal.connectapi.garmin.com` (overridable via `GARMIN_PERSONAL_API_BASE_URL`).
 - Optional official client (requires Python 3.12+):
   `python3 -m pip install garmin-connect-personal-api-python` (provides the `gc-personal` CLI).
-- **Verification note:** Endpoint paths and authentication flow were checked against
-  `garmin/connect-personal-api-python` (`main`). Live account-key calls against a user's Garmin
-  Connect account and Muse VM have not yet been recorded in this skill.
+- **Verified live (2026-12-27):** Tested against `https://personal.connectapi.garmin.com` with a
+  real Personal API key using Python 3.14 (OpenSSL 3.x). Token exchange returned `200` (raw JWT
+  text body, not JSON), and 14 read endpoints returned `200` JSON (`profile-settings`,
+  `activity-types`, `activities`, `daily-summaries`, `steps`, `stress`, `sleep`,
+  `sleep-summaries`, `body-battery`, `heart-rate`, `hr-zones`, `spo2`, `vo2-max`, `fitness-age`);
+  `hrv` returned `204` (empty body) when no reading was available for the queried day.
+  Endpoint list matches `garmin/connect-personal-api-python` (`main`). Not yet tested through a
+  live Muse VM or Home Link session.
 
 ## Authentication
 
@@ -46,11 +51,17 @@ Authorization: ApiKey <personal-api-key>
 Accept: */*
 ```
 
+- The token endpoint returns `200` with the JWT bearer token as a **plain-text response body**
+  (not wrapped in JSON). Strip surrounding whitespace before storing or sending it.
 - Reuse a cached bearer token while more than 1 hour remains before its JWT `exp` claim (matching
   `PersonalApiAuthenticator`'s 1-hour refresh window).
 - On every data request, send:
   - `Authorization: Bearer <access_token>`
   - `Accept: application/json` (except activity ZIP downloads below)
+- Check for `204` / empty response bodies before decoding JSON (for example, `GET /hrv-service/hrv/{date}`
+  returns `204` with an empty body when no HRV reading is present for that date).
+- Use a modern TLS stack (Python 3.12+ / OpenSSL 3.x): macOS system Python 3.9 (older LibreSSL)
+  fails the handshake with `TLSV1_ALERT_PROTOCOL_VERSION`.
 - On `401`, refresh the bearer token once (for example `gc-personal refresh-token` or deleting
   the cache file). If it fails again, stop and ask the user to verify or regenerate the key.
 - On `429`, stop polling immediately and back off; Garmin's Personal API terms allow throttling
