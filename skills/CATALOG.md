@@ -99,4 +99,4 @@ Use the matching device skill for model compatibility, setup, safety and support
 
 ## Health and wearables
 
-- [Garmin Connect Personal API](gadget-garmin-personal-api/SKILL.md) — cloud only; needs internet and a Garmin Personal API key: read-only activities, sleep, HRV, Body Battery, stress, steps and other health metrics (live API verified).
+- [Garmin Connect Personal API](gadget-garmin-personal-api/SKILL.md) — cloud only; needs internet and a Garmin Personal API key: read-only activities, sleep, HRV, Body Battery, stress, steps and other health metrics.
