@@ -1,6 +1,6 @@
 # Skill Catalog
 
-67 active skills: 65 device/family skills, one shared Google Cast skill, and one Linux wake-word setup skill.
+68 active skills: 66 device/family skills, one shared Google Cast skill, and one Linux wake-word setup skill.
 Use the matching device skill for model compatibility, setup, safety and supported operations.
 
 ## Gadget setup
@@ -29,6 +29,7 @@ Use the matching device skill for model compatibility, setup, safety and support
 - [Apple TV 4K](gadget-apple-tv-4k/SKILL.md) — paired remote, apps and keyboard.
 - [Divoom Pixoo-64](gadget-pixoo-64/SKILL.md) — still frames and text via the local HTTP API.
 - [Freebox Player Pop](gadget-freebox-player-pop/SKILL.md) — Cast and Android TV Remote v2.
+- [Garmin Forerunner 265 (Connect IQ)](gadget-garmin-connect-iq/SKILL.md) — read-only wrist display cards and opt-in workout metrics through a local HTTPS bridge (draft; verify on hardware).
 - [Google Home](gadget-google-home-speaker/SKILL.md) — audio-only Cast.
 - [Google Home Max](gadget-google-home-max/SKILL.md) — audio-only Cast.
 - [Google Nest Audio](gadget-google-nest-audio/SKILL.md) — audio-only Cast.
