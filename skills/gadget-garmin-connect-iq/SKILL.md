@@ -10,9 +10,19 @@ Forerunner 265 (`416x416`) or 265S (`360x360`). The user talks to Muse through
 their phone (for example with bone-conduction headphones), while the watch acts
 as a glanceable read-only display.
 
-> **Status note (draft):** Verify every endpoint, device model, and battery /
-> BLE behavior on real Garmin hardware before submitting this skill upstream to
-> `meta/muse-gadget-sdk`.
+## Verification Status
+
+- **Verified on hardware (2026-12-27):** Garmin Forerunner 265 (firmware `29.52`,
+  USB Vendor/Product `091e:50a1`, MTP mode), Connect IQ SDK `9.2.0` (`-l 3 -w`),
+  routed over a temporary `cloudflared` HTTPS quick tunnel from a mock bridge.
+  - Device App confirmed receiving and rendering 416x416 8-bit indexed sRGB PNG
+    cards from `GET /display.png?token=...` with Japanese text and zero dithering
+    artifacts.
+  - Activity Data Field confirmed receiving compact JSON from
+    `GET /state?compact=1&token=...` via `Toybox.Background` (5-minute interval)
+    and displaying HR/Pace/Distance alongside short `Q:` / `A:` cards.
+- **Not yet verified:** Live Muse VM pairing (`--live` via `meta/muse-gadget-sdk`),
+  Forerunner 265S (`360x360`) hardware, and long-run battery consumption.
 
 ## Prerequisites
 
@@ -51,6 +61,10 @@ Returns the full state (`version`, `mood`, `prompt`, `message`, `prompt_ascii`,
 For low-memory Connect IQ Data Fields, pass `?compact=1` to receive
 `{ "v": int, "m": str, "q": str, "a": str, "c": 0|1, "t": int }`.
 
+Query-parameter authentication (`?token=<token>`) is also accepted because
+`Communications.makeImageRequest()` does not support custom HTTP headers. Do not
+log query strings on the bridge.
+
 ### Update the watch display
 
 ```
@@ -83,17 +97,34 @@ Valid `mood` values: `idle`, `listening`, `thinking`, `working`, `speaking`,
    `activity.updated_at` and state how fresh the reading is. Data Field
    background sync runs at most once every 5 minutes.
 
-## Limits
+## Limits and Hardware Quirks
 
 - **No microphone or speaker on Forerunner 265.** Keep voice interaction on the
   phone / headphones; do not imply the watch can record audio.
 - **Device App vs. Data Field:**
   - Device App polls `GET /display.png` (8-bit indexed sRGB PNG) every few
-    seconds while open in the foreground. `Communications.makeImageRequest()`
-    does not accept custom HTTP headers, so the Device App sends the token as a
-    query parameter (`?token=...`). Do not log query strings on the bridge.
+    seconds while open in the foreground.
   - Data Field uses `Toybox.Background` (`makeWebRequest()` with JSON) at a
     minimum 5-minute interval and cannot dynamically download PNGs.
+- **Query token on Data Field:** Passing the token via `?token=...` matched the
+  working Device App path reliably when using an HTTPS tunnel proxy.
+- **Sideload settings cache (`.SET`):** Overwriting a sideloaded `.prg` in
+  `GARMIN/Apps` keeps the existing `GARMIN/Apps/SETTINGS/<app>.SET` file. If
+  default properties change (for example switching from localhost to HTTPS),
+  delete the old `.SET` file before transferring the rebuilt `.prg`.
+- **Transient background errors:** Immediately after disconnecting USB, the
+  first Data Field background run can return `-104` (`BLE_CONNECTION_UNAVAILABLE`)
+  until Garmin Connect finishes reconnecting over Bluetooth. A misconfigured
+  unreachable URL commonly surfaces as `-300` (`NETWORK_REQUEST_TIMED_OUT`).
+- **Empty image guard:** `makeImageRequest()` can invoke its callback with
+  `responseCode == 200` and `data == null` when the endpoint returns a non-image
+  or undecodable body; handle `data == null` explicitly.
+- **Label width on round 416x416 displays:** Long uppercase status strings
+  (such as `LISTENING`) clip against the right bezel in `FONT_SMALL`; use short
+  labels (`LISTEN`, `THINK`, `WORK`, `SPEAK`, `HAPPY`, `IDLE`, `ERROR`, `OFF`).
+- **MTP on macOS:** Forerunner 265 uses MTP rather than USB mass storage;
+  `libmtp` (`mtp-folders`, `mtp-delfile`, `mtp-sendfile`) or OpenMTP works over
+  a direct data-capable USB connection.
 - **No shell or device control:** expose only display read/write endpoints. Do
   not register `system.run`, `file.read`, or `file.write` for this companion.
 - **Real device HTTPS requirement:** plain HTTP works in the Connect IQ
